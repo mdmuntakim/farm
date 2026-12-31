@@ -1,0 +1,11 @@
+{
+  "website_url": "https://your-staging-domain.example/",
+  "run_minutes": 350,
+  "clicks_min": 2,
+  "clicks_max": 3,
+  "navigation_timeout_ms": 20000,
+  "locale": "en-US",
+  "timezone": "America/New_York",
+  "currency": "USD",
+  "require_us_egress": true
+}
