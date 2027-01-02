@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Publisher Ad Report Dashboard</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#0b1220;color:#e8eef8}*{box-sizing:border-box}body{margin:0;padding:28px;max-width:1100px;margin-inline:auto}.muted{color:#9aabc3}.panel,.metric{background:#121d30;border:1px solid #263750;border-radius:14px;padding:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}.value{font-size:1.8rem;font-weight:750;margin-top:8px;overflow-wrap:anywhere}.metric small{color:#9aabc3}.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}input,button{font:inherit;padding:10px 13px;border-radius:9px;border:1px solid #39516f;background:#17263b;color:#fff}button{cursor:pointer}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:right;padding:10px;border-bottom:1px solid #263750}th:first-child,td:first-child{text-align:left}.notice{line-height:1.5}#status{margin-top:12px;color:#b9c9df} @media(max-width:600px){body{padding:16px}th,td{padding:8px 5px;font-size:13px}}
+</style></head>
+<body>
+<h1>Publisher Ad Report</h1>
+<p class="muted">Loads only publisher-exported report data. It does not count visits, clicks, or QA checks as impressions.</p>
+<div class="panel toolbar"><label for="reportFile">Choose imported report.json</label><input id="reportFile" type="file" accept="application/json,.json"><button id="clearBtn" type="button">Clear</button></div>
+<p id="status" role="status">No report loaded. Export a CSV from your ad provider, import it with import_report.py, then select report.json here.</p>
+<div class="grid">
+ <div class="metric"><small>Reported impressions</small><div class="value" id="impressions">—</div></div>
+ <div class="metric"><small>Reported revenue</small><div class="value" id="revenue">—</div></div>
+ <div class="metric"><small>Blended CPM</small><div class="value" id="cpm">—</div></div>
+ <div class="metric"><small>Imported rows</small><div class="value" id="rows">—</div></div>
+</div>
+<div class="panel"><h2>Daily report</h2><div class="muted" id="meta">No data</div><table><thead><tr><th>Date</th><th>Impressions</th><th>Revenue</th><th>CPM</th></tr></thead><tbody id="daily"><tr><td colspan="4" class="muted">Import a publisher report to view data.</td></tr></tbody></table></div>
+<p class="muted notice">CPM = reported revenue ÷ reported ad impressions × 1,000. The blended CPM is weighted from total revenue and total impressions, not an average of daily CPMs. Provider reports may be delayed or adjusted. Keep this report private if it contains commercially sensitive earnings.</p>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=(n,d=0)=>Number(n).toLocaleString(undefined,{maximumFractionDigits:d});
+function clear(){['impressions','revenue','cpm','rows'].forEach(id=>$(id).textContent='—');$('meta').textContent='No data';$('daily').innerHTML='<tr><td colspan="4" class="muted">Import a publisher report to view data.</td></tr>';$('status').textContent='No report loaded.';$('reportFile').value='';}
+function render(r){if(!r||r.schema_version!==1||r.source!=='publisher_csv_export'||!r.totals||!Array.isArray(r.daily))throw Error('Unsupported or malformed report file.');const cur=String(r.currency||'USD');$('impressions').textContent=fmt(r.totals.impressions);$('revenue').textContent=cur+' '+fmt(r.totals.revenue,4);$('cpm').textContent=r.totals.cpm==null?'N/A':cur+' '+fmt(r.totals.cpm,4);$('rows').textContent=fmt(r.rows_imported);$('meta').textContent='Currency: '+cur+' · Imported: '+(r.imported_at_utc||'unknown')+' · Source: publisher CSV';$('daily').innerHTML='';for(const d of r.daily){const tr=document.createElement('tr');[d.date,fmt(d.impressions),cur+' '+fmt(d.revenue,4),d.cpm==null?'N/A':cur+' '+fmt(d.cpm,4)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});$('daily').appendChild(tr)}$('status').textContent='Loaded '+fmt(r.rows_imported)+' publisher report rows. '+(r.notice||'');}
+$('reportFile').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{render(JSON.parse(await f.text()))}catch(err){clear();$('status').textContent='Could not load report: '+err.message}});$('clearBtn').addEventListener('click',clear);
+</script></body></html>

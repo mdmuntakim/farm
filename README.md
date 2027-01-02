@@ -4,9 +4,9 @@ This project performs a small number of randomized browser interactions against 
 
 ## US runner and location verification
 
-The GitHub Actions workflow uses `ubuntu-latest`, then checks the runner's actual public egress IP using an IP-geolocation endpoint. The job **fails closed** unless the egress IP reports country code `US`. The workflow logs the detected country, region, city, and timezone (not the public IP).
+The GitHub Actions workflow uses `ubuntu-24.04` (pinned because Playwright 1.56.0 does not support ubuntu26.04-x64), then checks the runner's actual public egress IP using an IP-geolocation endpoint. The job **fails closed** unless the egress IP reports country code `US`. The workflow logs the detected country, region, city, and timezone (not the public IP).
 
-Important: GitHub's standard `ubuntu-latest` runner does not let a workflow select a specific physical US region. This guard verifies US public egress before the browser starts; it does not prove the VM's precise physical datacenter. If you need a guaranteed US-hosted VM/region rather than US egress, configure a self-hosted runner physically in the US or an eligible GitHub larger-runner pool in a US region, then change `runs-on` to that runner's group/labels. Larger runners are plan/organization dependent.
+Important: GitHub's standard hosted runner does not let a workflow select a specific physical US region. This guard verifies US public egress before the browser starts; it does not prove the VM's precise physical datacenter. If you need a guaranteed US-hosted VM/region rather than US egress, configure a self-hosted runner physically in the US or an eligible GitHub larger-runner pool in a US region, then change `runs-on` to that runner's group/labels. Larger runners are plan/organization dependent.
 
 The location check depends on `ipapi.co` being reachable and accurate. If the service is unavailable or does not return `US`, the job stops rather than continuing without verification.
 
@@ -48,9 +48,9 @@ The workflow runs every six hours and can also be started manually. Scheduled jo
 
 ## Adaptive QA growth (not traffic growth)
 
-Each run performs a passive QA-check budget that starts at 50. At the end of a run, it randomly selects a factor from 1.50x to 2.00x and calculates the next run's passive-check target (rounded to a whole check, capped at 10,000). For example, 50 × 1.70 = 85, then 85 × 1.50 = 128. The checks inspect page readiness, same-origin status, browser locale, timezone, and the USD QA hint. They do not navigate, reload, click, or create visits/impressions. The existing 2–3 safe interactions remain unchanged.
+Each run performs a passive QA-check budget that starts randomly between 40 and 60. At the end of a run, it randomly selects a factor from 1.50x to 2.00x and calculates the next run's passive-check target (rounded to a whole check, capped at 10,000). For example, 50 × 1.70 = 85, then 85 × 1.50 = 128. The checks inspect page readiness, same-origin status, browser locale, timezone, and the USD QA hint. They do not navigate, reload, click, or create visits/impressions. The existing 2–3 safe interactions remain unchanged.
 
-The workflow restores and saves `state.json` through GitHub Actions cache so the target and growth history carry across scheduled runs. The artifact is also uploaded for inspection. GitHub cache eviction is possible; if state is missing, the target safely restarts at 50.
+The workflow restores and saves `state.json` through GitHub Actions cache so the target and growth history carry across scheduled runs. The artifact is also uploaded for inspection. GitHub cache eviction is possible; if state is missing, the target safely restarts at a random value from 40 to 60.
 
 ## State
 
@@ -61,3 +61,19 @@ The workflow restores and saves `state.json` through GitHub Actions cache so the
 The Actions console streams timestamped events while the job runs: run start, initial page load, each main-frame page visit, HTTP error responses, failed requests, safe-click outcomes, and a final summary. The workflow also uploads `qa-live.log` and `state.json` as artifacts. A “page visit” here means a real main-frame navigation during authorized QA; it is not an advertising impression metric.
 
 The 1.5x–2.0x multiplier applies only to passive QA-check coverage. It never multiplies visits, clicks, ad impressions, or monetized traffic.
+
+
+## Safety boundary: analytics and CPM
+
+This workflow is for non-monetized QA only. It must not click ads, manufacture
+impressions, inflate visits, or attempt to create CPM/revenue events through
+click handlers. CPM is an analytics metric calculated from legitimate ad
+impressions and revenue; validate its formula with synthetic test fixtures or
+your ad platform's test mode, not automated production traffic. The adaptive
+1.5x–2.0x growth applies only to passive QA assertions and is capped at 10,000.
+
+## Publisher-reported ad metrics (optional)
+
+See [`ad_reporting/README.md`](ad_reporting/README.md) for a provider-neutral CSV importer and local dashboard. It calculates CPM only from actual publisher-exported impressions and revenue. It never treats page visits, automated QA runs, or clicks as ad impressions. The dashboard reads a locally selected report file; do not publish earnings JSON publicly.
+
+The ad-reporting folder is an optional utility, not a live ad integration. The uploaded ZIP does not contain the `auto-rate-hub` website source. The public website repository currently appears to have Monetag tags configured; that configuration alone does not confirm account approval or actual served impressions. See the publisher dashboard for authoritative status.

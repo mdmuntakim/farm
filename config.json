@@ -7,5 +7,7 @@
   "locale": "en-US",
   "timezone": "America/New_York",
   "currency": "USD",
-  "require_us_egress": true
+  "require_us_egress": true,
+  "qa_checks_min": 40,
+  "qa_checks_max": 60
 }

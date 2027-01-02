@@ -65,7 +65,13 @@ def run():
     run_errors = 0
     run_qa_checks = 0
     # Growth applies to passive QA assertions, never to page visits or clicks.
-    state.setdefault("qa_coverage_target", 50)
+    state.setdefault(
+        "qa_coverage_target",
+        random.randint(
+            max(40, int(cfg.get("qa_checks_min", 40))),
+            min(60, int(cfg.get("qa_checks_max", 60))),
+        ),
+    )
     coverage_target = max(1, min(10000, int(state["qa_coverage_target"])))
     LOG_PATH.write_text("", encoding="utf-8")
     log(f"RUN START: {click_count} randomized safe interactions planned over {run_minutes} minutes")
