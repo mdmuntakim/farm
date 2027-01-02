@@ -64,6 +64,8 @@ def run():
     run_clicks = 0
     run_errors = 0
     run_qa_checks = 0
+    failed_requests = []
+    qa_check_counts = {name: {"passed": 0, "failed": 0} for name in ["document-ready", "same-origin", "locale", "timezone", "currency-hint"]}
     # Growth applies to passive QA assertions, never to page visits or clicks.
     state.setdefault(
         "qa_coverage_target",
@@ -98,7 +100,11 @@ def run():
                 log(f"PAGE VISIT {run_visits}: {page.url}")
 
         page.on("framenavigated", on_frame_navigated)
-        page.on("requestfailed", lambda request: log(f"REQUEST FAILED: {request.method} {request.url} :: {request.failure}"))
+        def on_request_failed(request):
+            item = {"method": request.method, "url": request.url, "failure": str(request.failure)}
+            failed_requests.append(item)
+            log(f"REQUEST FAILED: {request.method} {request.url} :: {request.failure}")
+        page.on("requestfailed", on_request_failed)
         page.on("response", lambda response: log(f"HTTP {response.status}: {response.url}") if response.status >= 400 else None)
         # A site under test may read this explicit QA hint to select USD.
         # Currency is app-specific; browsers do not expose a universal currency setting.
@@ -112,6 +118,11 @@ def run():
         log(f"INITIAL NAVIGATION: {url}")
         page.goto(url, wait_until="domcontentloaded")
         log(f"INITIAL PAGE READY: {page.url}")
+        # Presence check only: this does not prove that an ad was served or counted.
+        monetag_zones = page.locator('script[src*="quge5.com/88/tag.min.js"]').evaluate_all(
+            "els => els.map(el => el.getAttribute('data-zone')).filter(Boolean)"
+        )
+        log(f"MONETAG TAG AUDIT: detected_zone_ids={sorted(set(monetag_zones))}; served_impressions_not_verified")
 
         # Run a growing budget of passive, non-navigating QA assertions. These
         # checks inspect browser/page state only; they do not click or reload.
@@ -135,6 +146,7 @@ def run():
                 selected = check_names[check_index % len(check_names)]
                 passed = bool(checks[selected])
                 run_qa_checks += 1
+                qa_check_counts[selected]["passed" if passed else "failed"] += 1
                 if not passed:
                     run_errors += 1
                     log(f"QA CHECK {check_index + 1}/{coverage_target}: FAIL {selected}; observed={snapshot}")
@@ -218,6 +230,15 @@ def run():
     state["qa_coverage_target"] = next_target
     save_state(state)
     log(f"ADAPTIVE QA GROWTH: factor={growth_factor:.2f}x; next_run_passive_check_target={next_target}")
+    log("QA CHECK BREAKDOWN: " + "; ".join(
+        f"{name}={counts['passed']} passed/{counts['failed']} failed"
+        for name, counts in qa_check_counts.items()
+    ))
+    if failed_requests:
+        binance_failures = [item for item in failed_requests if "api.binance.com" in item["url"]]
+        log(f"NETWORK DIAGNOSTICS: failed_requests={len(failed_requests)}; binance_api_failures={len(binance_failures)}")
+        if binance_failures:
+            log("BINANCE NOTE: This QA runner can report the failed request, but the site's market-data fetch/fallback code is not included in this project ZIP.")
     log(
         f"RUN SUMMARY: page_visits={run_visits}; safe_clicks={run_clicks}; "
         f"qa_checks={run_qa_checks}; total_qa_checks={state.get('total_qa_checks', 0)}; errors={run_errors}; lifetime_page_visits={state.get('page_visits', 0)}; "
